@@ -32,7 +32,21 @@ class SaleOrder(models.Model):
 
     x_studio_booker_type = fields.Selection(related='opportunity_id.x_studio_booker_type', readonly=False, store=True)
     x_studio_service_scope = fields.Selection(related='opportunity_id.x_studio_service_scope', readonly=False, store=True)
-    x_studio_freight_mode = fields.Selection(related='opportunity_id.x_studio_freight_mode', readonly=False, store=True)
+    # Own value per quote (was related to the opportunity, so editing one quote changed every quote
+    # of that opportunity). Filled from the opportunity when the quote gets its opportunity.
+    x_studio_freight_mode = fields.Selection(
+        selection='_get_freight_mode_selection', compute='_compute_x_studio_freight_mode',
+        readonly=False, store=True, precompute=True)
+
+    @api.model
+    def _get_freight_mode_selection(self):
+        return self.env['crm.lead']._fields['x_studio_freight_mode']._description_selection(self.env)
+
+    @api.depends('opportunity_id')
+    def _compute_x_studio_freight_mode(self):
+        for order in self:
+            if order.opportunity_id.x_studio_freight_mode:
+                order.x_studio_freight_mode = order.opportunity_id.x_studio_freight_mode
     x_studio_size = fields.Selection(related='opportunity_id.x_studio_size', readonly=False, store=True)
     x_studio_destination = fields.Boolean(compute='_compute_x_studio_destination', store=True, string="Destination")
     x_studio_freight = fields.Boolean(compute='_compute_x_studio_freight', store=True, string="Freight")
