@@ -30,24 +30,49 @@ class SaleOrder(models.Model):
                     and order.sale_order_template_id.name in ['Quote Art', 'Quote Commercial']
             )
 
-    x_studio_booker_type = fields.Selection(related='opportunity_id.x_studio_booker_type', readonly=False, store=True)
-    x_studio_service_scope = fields.Selection(related='opportunity_id.x_studio_service_scope', readonly=False, store=True)
     # Own value per quote (was related to the opportunity, so editing one quote changed every quote
     # of that opportunity). Filled from the opportunity when the quote gets its opportunity.
+    # Same for Booker Type, Service Scope and Size (Ilan, Dec 2026: editable per quote on every template).
     x_studio_freight_mode = fields.Selection(
-        selection='_get_freight_mode_selection', compute='_compute_x_studio_freight_mode',
+        selection='_get_freight_mode_selection', compute='_compute_from_opportunity', string='Freight Mode',
         readonly=False, store=True, precompute=True)
+    x_studio_booker_type = fields.Selection(
+        selection='_get_booker_type_selection', compute='_compute_from_opportunity', string='Booker Type',
+        readonly=False, store=True, precompute=True)
+    x_studio_service_scope = fields.Selection(
+        selection='_get_service_scope_selection', compute='_compute_from_opportunity', string='Service Scope',
+        readonly=False, store=True, precompute=True)
+    x_studio_size = fields.Selection(
+        selection='_get_size_selection', compute='_compute_from_opportunity', string='Size',
+        readonly=False, store=True, precompute=True)
+
+    _OPPORTUNITY_COPIED_FIELDS = ('x_studio_freight_mode', 'x_studio_booker_type', 'x_studio_service_scope', 'x_studio_size')
+
+    def _lead_selection(self, fname):
+        return self.env['crm.lead']._fields[fname]._description_selection(self.env)
 
     @api.model
     def _get_freight_mode_selection(self):
-        return self.env['crm.lead']._fields['x_studio_freight_mode']._description_selection(self.env)
+        return self._lead_selection('x_studio_freight_mode')
+
+    @api.model
+    def _get_booker_type_selection(self):
+        return self._lead_selection('x_studio_booker_type')
+
+    @api.model
+    def _get_service_scope_selection(self):
+        return self._lead_selection('x_studio_service_scope')
+
+    @api.model
+    def _get_size_selection(self):
+        return self._lead_selection('x_studio_size')
 
     @api.depends('opportunity_id')
-    def _compute_x_studio_freight_mode(self):
+    def _compute_from_opportunity(self):
         for order in self:
-            if order.opportunity_id.x_studio_freight_mode:
-                order.x_studio_freight_mode = order.opportunity_id.x_studio_freight_mode
-    x_studio_size = fields.Selection(related='opportunity_id.x_studio_size', readonly=False, store=True)
+            for fname in self._OPPORTUNITY_COPIED_FIELDS:
+                if order.opportunity_id[fname]:
+                    order[fname] = order.opportunity_id[fname]
     x_studio_destination = fields.Boolean(compute='_compute_x_studio_destination', store=True, string="Destination")
     x_studio_freight = fields.Boolean(compute='_compute_x_studio_freight', store=True, string="Freight")
     x_studio_origin = fields.Boolean(compute='_compute_x_studio_origin', store=True, string="Origin")
@@ -95,8 +120,9 @@ class SaleOrder(models.Model):
                     'door_to_port_origin',
                 )
 
-    @api.depends('opportunity_id.x_studio_moving_from_country')
+    @api.depends('opportunity_id')
     def _compute_x_studio_moving_from_country(self):
+        # Own value per quote: filled when the quote gets its opportunity, not overwritten by later opportunity edits.
         for order in self:
             order.x_studio_moving_from_country = order.opportunity_id.x_studio_moving_from_country
 
@@ -105,13 +131,15 @@ class SaleOrder(models.Model):
         for order in self:
             order.x_studio_moving_from_street_1 = order.opportunity_id.x_studio_move_from_street
 
-    @api.depends('opportunity_id.x_studio_move_to_country')
+    @api.depends('opportunity_id')
     def _compute_x_studio_move_to_country(self):
+        # Own value per quote: filled when the quote gets its opportunity, not overwritten by later opportunity edits.
         for order in self:
             order.x_studio_move_to_country = order.opportunity_id.x_studio_move_to_country
 
-    @api.depends('opportunity_id.x_studio_shipment_direction')
+    @api.depends('opportunity_id')
     def _compute_x_studio_shipment_direction(self):
+        # Own value per quote: filled when the quote gets its opportunity, not overwritten by later opportunity edits.
         for order in self:
             order.x_studio_shipment_direction = order.opportunity_id.x_studio_shipment_direction
 
